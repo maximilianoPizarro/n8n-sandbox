@@ -1,0 +1,28 @@
+# Environment
+.env
+*.env.local
+
+# Credentials
+credentials.json
+*cookies*
+*_cookies*
+
+# n8n local data
+.n8n/
+
+# Helm chart dependencies
+n8n-helm-chart/charts/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+
+# Temp files
+*.tmp
+*.bak
+email-preview.html

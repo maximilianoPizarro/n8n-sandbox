@@ -1,0 +1,3 @@
+[submodule "n8n-helm-chart"]
+	path = n8n-helm-chart
+	url = https://github.com/maximilianoPizarro/n8n-helm-chart.git

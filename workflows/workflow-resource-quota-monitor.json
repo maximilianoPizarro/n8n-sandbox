@@ -1,0 +1,96 @@
+{
+  "name": "OpenShift Resource Quota Monitor",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hoursInterval": 6 }] } },
+      "id": "trigger-schedule",
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [180, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "ns", "name": "namespace", "value": "maximilianopizarro5-dev", "type": "string" },
+            { "id": "email", "name": "destinationEmail", "value": "admin@example.com", "type": "string" },
+            { "id": "threshold", "name": "alertThreshold", "value": "80", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-params",
+      "name": "Set Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://openshift-mcp-server-litellm.{{ $json.namespace }}.svc.cluster.local:4000/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer sk-openshift-mcp-1234" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"granite\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are an OpenShift capacity planning specialist. Use MCP tools to query the Kubernetes API. Analyze resource usage and provide actionable capacity recommendations. Format output as HTML for email.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Analyze resource quotas and current usage in namespace '{{ $json.namespace }}'. Report on: 1) ResourceQuota limits vs current usage for CPU, memory, pods, services, PVCs 2) LimitRange defaults and maximums 3) Current aggregate resource requests vs limits across all pods 4) Top 3 resource-consuming pods 5) PersistentVolumeClaim usage and available storage.\\n\\nFlag any resource above {{ $json.alertThreshold }}% utilization as WARNING. Format as HTML with usage bars and a summary table.\"\n    }\n  ],\n  \"max_tokens\": 4096,\n  \"temperature\": 0.2\n}",
+        "options": { "timeout": 120000, "response": { "response": { "fullResponse": false, "responseFormat": "json" } } }
+      },
+      "id": "granite-quota",
+      "name": "Granite AI - Quota Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [620, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "report", "name": "aiReport", "value": "={{ $json.choices[0].message.content }}", "type": "string" },
+            { "id": "dest", "name": "destinationEmail", "value": "={{ $('Set Parameters').item.json.destinationEmail }}", "type": "string" },
+            { "id": "ns", "name": "namespace", "value": "={{ $('Set Parameters').item.json.namespace }}", "type": "string" },
+            { "id": "ts", "name": "reportTimestamp", "value": "={{ new Date().toISOString() }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "format-report",
+      "name": "Format Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [840, 300]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "fromEmail": "no-reply@test.com",
+        "toEmail": "={{ $json.destinationEmail }}",
+        "subject": "=[Red Hat OpenShift] Resource Quota Report | {{ $json.namespace }} | {{ $json.reportTimestamp }}",
+        "emailType": "html",
+        "html": "=<html><body style='margin:0;padding:0;background:#f0f0f0;font-family:Helvetica,Arial,sans-serif;'><table width='100%' cellpadding='0' cellspacing='0' style='background:#f0f0f0;'><tr><td align='center' style='padding:24px;'><table width='680' cellpadding='0' cellspacing='0' style='max-width:680px;width:100%;'><tr><td style='background:#151515;padding:16px 32px;border-radius:8px 8px 0 0;'><span style='color:#EE0000;font-size:20px;font-weight:700;'>Red Hat</span><span style='color:#C6C6C6;font-size:12px;float:right;line-height:28px;'>OpenShift Developer Sandbox</span></td></tr><tr><td style='background:#EE0000;padding:32px;'><h1 style='margin:0 0 8px;font-size:24px;color:#FFF;'>Resource Quota Report</h1><p style='margin:0;font-size:14px;color:rgba(255,255,255,0.85);'>Capacity planning and utilization analysis</p></td></tr><tr><td style='background:#292929;padding:14px 20px;'><table width='100%'><tr><td style='text-align:center;width:50%;'><span style='display:block;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#A3A3A3;'>Namespace</span><span style='font-size:13px;color:#FFF;font-weight:600;'>{{ $json.namespace }}</span></td><td style='text-align:center;width:50%;'><span style='display:block;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#A3A3A3;'>Generated</span><span style='font-size:13px;color:#FFF;font-weight:600;'>{{ $json.reportTimestamp }}</span></td></tr></table></td></tr><tr><td style='background:#FFF;padding:32px;'><h2 style='margin:0 0 8px;font-size:18px;color:#151515;border-bottom:2px solid #EE0000;padding-bottom:12px;'>Capacity Analysis</h2><p style='margin:6px 0 20px;font-size:12px;color:#6A6E73;'>Generated by IBM Granite via OpenShift MCP Server</p>{{ $json.aiReport }}</td></tr><tr><td style='background:#F5F5F5;padding:16px 32px;text-align:center;border-top:1px solid #E0E0E0;'><span style='background:#EE0000;color:#FFF;font-size:10px;font-weight:700;padding:4px 10px;border-radius:3px;'>RED HAT</span><span style='font-size:11px;color:#6A6E73;margin-left:12px;'>OpenShift | MCP Server | IBM Granite | n8n</span></td></tr><tr><td style='background:#151515;padding:20px 32px;border-radius:0 0 8px 8px;text-align:center;'><p style='margin:0;font-size:11px;color:#6A6E73;'>Automated report from Red Hat OpenShift Developer Sandbox</p></td></tr></table></td></tr></table></body></html>",
+        "options": {}
+      },
+      "id": "send-email",
+      "name": "Send Email Report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1060, 300]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours": { "main": [[{ "node": "Set Parameters", "type": "main", "index": 0 }]] },
+    "Set Parameters": { "main": [[{ "node": "Granite AI - Quota Analysis", "type": "main", "index": 0 }]] },
+    "Granite AI - Quota Analysis": { "main": [[{ "node": "Format Report", "type": "main", "index": 0 }]] },
+    "Format Report": { "main": [[{ "node": "Send Email Report", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "staticData": null,
+  "pinData": {},
+  "active": false
+}

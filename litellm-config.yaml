@@ -1,0 +1,33 @@
+model_list:
+  - model_name: qwen3
+    litellm_params:
+      model: openai/isvc-qwen3-8b-fp8
+      api_base: https://isvc-qwen3-8b-fp8-predictor.sandbox-shared-models.svc.cluster.local:8443/v1
+      api_key: os.environ/MODEL_API_KEY
+      ssl_verify: false
+      drop_params: true
+    model_info:
+      supports_function_calling: true
+  - model_name: granite
+    litellm_params:
+      model: openai/isvc-granite-31-8b-fp8
+      api_base: https://isvc-granite-31-8b-fp8-predictor.sandbox-shared-models.svc.cluster.local:8443/v1
+      api_key: os.environ/MODEL_API_KEY
+      ssl_verify: false
+      drop_params: true
+    model_info:
+      supports_function_calling: true
+
+mcp_servers:
+  openshift_mcp_server:
+    url: http://openshift-mcp-server.maximilianopizarro5-dev.svc.cluster.local:8080/mcp
+    transport: http
+  kubernetes_mcp_server:
+    url: http://openshift-mcp-server-k8s-mcp.maximilianopizarro5-dev.svc.cluster.local:8085/mcp
+    transport: http
+
+litellm_settings:
+  drop_params: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
